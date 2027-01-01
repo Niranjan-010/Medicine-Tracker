@@ -190,7 +190,7 @@ app.post("/api/requests/:requestId/reply", (req, res) => {
   res.json({ ok: true, target });
 });
 
-const PORT = 5000;
+const PORT = 5001;
 app.listen(PORT, () => {
   console.log(`Medicine Finder backend running at http://localhost:${PORT}`);
 });
