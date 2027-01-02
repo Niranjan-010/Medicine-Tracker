@@ -1,196 +1,167 @@
-const express = require("express");
-const cors = require("cors");
-const { medicines, pharmacies } = require("./data");
+import express from "express";
+import cors from "cors";
+import { medicines, pharmacies, users, requests, otpStore } from "./data.js";
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// In-memory store for patient requests (works immediately without DB setup)
-const requests = [];
+const PORT = 5000;
 
-// Levenshtein distance for typo-tolerant text matching
-function levenshtein(a, b) {
-  const s1 = a.toLowerCase();
-  const s2 = b.toLowerCase();
-  const dp = Array.from({ length: s1.length + 1 }, () =>
-    Array(s2.length + 1).fill(0)
-  );
-  for (let i = 0; i <= s1.length; i++) dp[i][0] = i;
-  for (let j = 0; j <= s2.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= s1.length; i++) {
-    for (let j = 1; j <= s2.length; j++) {
-      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,
-        dp[i][j - 1] + 1,
-        dp[i - 1][j - 1] + cost
-      );
+// Fuzzy text matcher for spelling mistakes & brand names
+function matchScore(query, text) {
+  const q = query.toLowerCase().trim();
+  const t = text.toLowerCase();
+  if (!q) return 0;
+  if (t.includes(q)) return 1;
+  let matches = 0;
+  let qi = 0;
+  for (let i = 0; i < t.length && qi < q.length; i++) {
+    if (t[i] === q[qi]) {
+      matches++;
+      qi++;
     }
   }
-  return dp[s1.length][s2.length];
+  return matches / q.length;
 }
 
-// Haversine formula to calculate distance in km
-function getDistanceKm(lat1, lng1, lat2, lng2) {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Number((R * c).toFixed(2));
-}
+// 1. Search medicines (handles brand names & typos)
+app.get("/api/medicines/search", (req, res) => {
+  const q = (req.query.q || "").trim();
+  if (!q) return res.json(medicines);
 
-// Fuzzy search across generic names and brand names
-function matchMedicines(query) {
-  const q = (query || "").trim().toLowerCase();
-  if (!q) return medicines;
-
-  return medicines
-    .map((med) => {
-      const candidates = [med.generic, ...med.brands];
-      let bestScore = Infinity;
-      let matchedTerm = med.generic;
-
-      for (const term of candidates) {
-        const t = term.toLowerCase();
-        if (t.includes(q)) {
-          const score = 0;
-          if (score < bestScore) {
-            bestScore = score;
-            matchedTerm = term;
-          }
-        } else {
-          const dist = levenshtein(q, t.split(" ")[0]);
-          const maxAllowed = Math.max(2, Math.floor(q.length * 0.4));
-          if (dist <= maxAllowed && dist < bestScore) {
-            bestScore = dist;
-            matchedTerm = term;
-          }
-        }
-      }
-
-      return { ...med, score: bestScore, matchedTerm };
+  const scored = medicines
+    .map((m) => {
+      const genericScore = matchScore(q, m.genericName);
+      const brandScore = Math.max(...m.brands.map((b) => matchScore(q, b)));
+      return { ...m, score: Math.max(genericScore, brandScore) };
     })
-    .filter((m) => m.score !== Infinity)
-    .sort((a, b) => a.score - b.score);
-}
+    .filter((m) => m.score >= 0.65)
+    .sort((a, b) => b.score - a.score);
 
-// 1. Search medicines (handles spelling mistakes & brand names)
-app.get("/api/medicines", (req, res) => {
-  const results = matchMedicines(req.query.q);
-  res.json(results);
+  res.json(scored);
 });
 
-// 2. Get all seeded pharmacies
+// 2. Get all pharmacies (sorted by distance)
 app.get("/api/pharmacies", (req, res) => {
-  res.json(pharmacies);
+  const sorted = [...pharmacies].sort((a, b) => a.distanceKm - b.distanceKm);
+  res.json(sorted);
 });
 
-// 3. Patient sends ONE request to the nearest pharmacies
+// 3. Pharmacy login (email/password)
+app.post("/api/auth/pharmacy-login", (req, res) => {
+  const { email, password } = req.body;
+  const pharmacy = pharmacies.find(
+    (p) => p.email.toLowerCase() === String(email).toLowerCase() && p.password === password
+  );
+  if (!pharmacy) {
+    return res.status(401).json({ error: "Invalid pharmacy email or password" });
+  }
+  res.json({ user: pharmacy, role: "pharmacy" });
+});
+
+// 4. WhatsApp OTP Login (send OTP)
+app.post("/api/auth/whatsapp/send-otp", (req, res) => {
+  const { phone } = req.body;
+  if (!phone || phone.length < 7) {
+    return res.status(400).json({ error: "Valid WhatsApp number required" });
+  }
+  const otp = String(Math.floor(1000 + Math.random() * 9000));
+  otpStore[phone] = otp;
+  res.json({
+    message: `WhatsApp OTP sent to ${phone} (Demo OTP: ${otp})`,
+    demoOtp: otp,
+  });
+});
+
+// 5. WhatsApp OTP Login (verify OTP)
+app.post("/api/auth/whatsapp/verify-otp", (req, res) => {
+  const { phone, otp, name } = req.body;
+  if (otpStore[phone] !== String(otp)) {
+    return res.status(400).json({ error: "Invalid OTP code" });
+  }
+  delete otpStore[phone];
+
+  let user = users.find((u) => u.phone === phone);
+  if (!user) {
+    user = {
+      id: `usr-${Date.now()}`,
+      name: name || "WhatsApp User",
+      phone,
+      role: "user",
+      nidOrCitizenship: "Pending",
+    };
+    users.push(user);
+  }
+  res.json({ user, role: "user" });
+});
+
+// 6. Get all medicine requests
+app.get("/api/requests", (req, res) => {
+  res.json(requests);
+});
+
+// 7. Create a new medicine request (Patient -> Nearest pharmacies)
 app.post("/api/requests", (req, res) => {
-  const { query, medicineId, userLat = 27.7052, userLng = 85.3137, patientNote = "" } = req.body;
+  const { medicineName, patientName, patientPhone } = req.body;
+  if (!medicineName) return res.status(400).json({ error: "Medicine name required" });
 
-  const med =
-    medicines.find((m) => m.id === medicineId) ||
-    matchMedicines(query)[0] ||
-    null;
-
-  if (!med && !query?.trim()) {
-    return res.status(400).json({ error: "Please enter a medicine name." });
-  }
-
-  // Sort pharmacies by distance from the patient
-  const nearest = pharmacies
-    .map((p) => ({
-      ...p,
-      distanceKm: getDistanceKm(userLat, userLng, p.lat, p.lng)
-    }))
-    .sort((a, b) => a.distanceKm - b.distanceKm)
-    .slice(0, 15);
-
-  const newRequest = {
+  const newReq = {
     id: `req-${Date.now()}`,
-    medicineName: med ? med.generic : query.trim(),
-    matchedBrands: med ? med.brands : [],
-    rawQuery: query || (med ? med.generic : ""),
-    patientNote,
+    medicineName,
+    patientName: patientName || "Guest Patient",
+    patientPhone: patientPhone || "N/A",
     createdAt: new Date().toISOString(),
-    targets: nearest.map((p) => ({
-      pharmacyId: p.id,
-      pharmacyName: p.name,
-      area: p.area,
-      phone: p.phone,
-      distanceKm: p.distanceKm,
-      status: "pending", // "pending" | "yes" | "no"
-      price: null,
-      repliedAt: null
-    }))
+    responses: {},
   };
-
-  requests.unshift(newRequest);
-  res.status(201).json(newRequest);
+  requests.unshift(newReq);
+  res.status(201).json(newReq);
 });
 
-// 4. Get a specific request with all pharmacy replies
-app.get("/api/requests/:id", (req, res) => {
-  const found = requests.find((r) => r.id === req.params.id);
-  if (!found) return res.status(404).json({ error: "Request not found" });
-  res.json(found);
-});
-
-// 5. Get pending/all requests for a specific pharmacy
-app.get("/api/pharmacy/:pharmacyId/requests", (req, res) => {
-  const { pharmacyId } = req.params;
-  const inbox = requests
-    .map((r) => {
-      const target = r.targets.find((t) => t.pharmacyId === pharmacyId);
-      if (!target) return null;
-      return {
-        requestId: r.id,
-        medicineName: r.medicineName,
-        matchedBrands: r.matchedBrands,
-        patientNote: r.patientNote,
-        createdAt: r.createdAt,
-        distanceKm: target.distanceKm,
-        status: target.status,
-        price: target.price,
-        repliedAt: target.repliedAt
-      };
-    })
-    .filter(Boolean);
-
-  res.json(inbox);
-});
-
-// 6. One-tap reply from pharmacy ("yes" with price, or "no")
-app.post("/api/requests/:requestId/reply", (req, res) => {
-  const { requestId } = req.params;
+// 8. One-tap Yes/No reply from pharmacy
+app.post("/api/requests/:id/respond", (req, res) => {
+  const { id } = req.params;
   const { pharmacyId, status, price } = req.body;
+  const target = requests.find((r) => r.id === id);
+  if (!target) return res.status(404).json({ error: "Request not found" });
 
-  if (!["yes", "no"].includes(status)) {
-    return res.status(400).json({ error: "Status must be 'yes' or 'no'." });
-  }
-
-  const found = requests.find((r) => r.id === requestId);
-  if (!found) return res.status(404).json({ error: "Request not found" });
-
-  const target = found.targets.find((t) => t.pharmacyId === pharmacyId);
-  if (!target) return res.status(404).json({ error: "Pharmacy not part of this request" });
-
-  target.status = status;
-  target.price = status === "yes" ? Number(price) || null : null;
-  target.repliedAt = new Date().toISOString();
-
-  res.json({ ok: true, target });
+  target.responses[pharmacyId] = {
+    status, // "yes" | "no"
+    price: status === "yes" ? Number(price) || 0 : null,
+    updatedAt: new Date().toISOString(),
+  };
+  res.json(target);
 });
 
-const PORT = 5001;
+// 9. Toggle pharmacy Open/Closed status
+app.patch("/api/pharmacies/:id/status", (req, res) => {
+  const p = pharmacies.find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: "Pharmacy not found" });
+  p.isOpen = !p.isOpen;
+  res.json(p);
+});
+
+// 10. Admin verify pharmacy certificate / NID / citizenship
+app.patch("/api/pharmacies/:id/verify", (req, res) => {
+  const p = pharmacies.find((x) => x.id === req.params.id);
+  if (!p) return res.status(404).json({ error: "Pharmacy not found" });
+  p.verified = !p.verified;
+  res.json(p);
+});
+
+// 11. Admin overview stats
+app.get("/api/admin/overview", (req, res) => {
+  res.json({
+    totalPharmacies: pharmacies.length,
+    verifiedPharmacies: pharmacies.filter((p) => p.verified).length,
+    openPharmacies: pharmacies.filter((p) => p.isOpen).length,
+    totalUsers: users.length,
+    totalRequests: requests.length,
+    users,
+    pharmacies,
+  });
+});
+
 app.listen(PORT, () => {
-  console.log(`Medicine Finder backend running at http://localhost:${PORT}`);
+  console.log(`Medicine Finder API running on http://localhost:${PORT}`);
 });

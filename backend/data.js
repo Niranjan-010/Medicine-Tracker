@@ -1,97 +1,183 @@
-// Pharmacist-verified brand <-> generic mapping
-// (Expandable as needed; never used to suggest replacements)
-const medicines = [
+export const medicines = [
   {
-    id: "m1",
-    generic: "Paracetamol 500mg",
-    brands: ["Cetamol", "Niko", "Dolo 500", "Crocin", "Panadol"],
-    category: "Fever / Pain"
+    id: "med-1",
+    genericName: "Amoxicillin 500mg",
+    category: "Antibiotic",
+    brands: ["Mox", "Novamox", "Amoxil", "Cipmox", "Himox"],
   },
   {
-    id: "m2",
-    generic: "Amoxicillin 500mg",
-    brands: ["Mox", "Novamox", "Amoxil", "Cipmox", "Himmox"],
-    category: "Antibiotic"
+    id: "med-2",
+    genericName: "Paracetamol 500mg",
+    category: "Fever & Pain",
+    brands: ["Cetamol", "Niko", "Dolo", "Crocin", "Calpol"],
   },
   {
-    id: "m3",
-    generic: "Azithromycin 500mg",
-    brands: ["Azee", "Zithromax", "Azithral", "Aziwin"],
-    category: "Antibiotic"
+    id: "med-3",
+    genericName: "Metformin 500mg",
+    category: "Diabetes",
+    brands: ["Glycomet", "Gluconorm", "Obimet", "Formin"],
   },
   {
-    id: "m4",
-    generic: "Pantoprazole 40mg",
-    brands: ["Pantop", "Pan 40", "Pantocid", "Panto"],
-    category: "Gastric / Acidity"
+    id: "med-4",
+    genericName: "Amlodipine 5mg",
+    category: "Blood Pressure",
+    brands: ["Amlong", "Stamlo", "Amlokind", "Amlopin"],
   },
   {
-    id: "m5",
-    generic: "Metformin 500mg",
-    brands: ["Glycomet", "Glucophage", "Bigomet", "Cetapin"],
-    category: "Diabetes"
+    id: "med-5",
+    genericName: "Pantoprazole 40mg",
+    category: "Acidity / Gastric",
+    brands: ["Pan 40", "Pantop", "Pantocid", "Prazop"],
   },
   {
-    id: "m6",
-    generic: "Amlodipine 5mg",
-    brands: ["Amlong", "Amlodac", "Stamlo", "Norvasc"],
-    category: "Blood Pressure"
+    id: "med-6",
+    genericName: "Azithromycin 500mg",
+    category: "Antibiotic",
+    brands: ["Azee", "Zithromax", "Azithral", "Azikem"],
   },
   {
-    id: "m7",
-    generic: "Cetirizine 10mg",
-    brands: ["Cetzine", "Okacet", "Zyrtec", "Alerid"],
-    category: "Allergy"
+    id: "med-7",
+    genericName: "Imatinib 400mg",
+    category: "Oncology (Specialist)",
+    brands: ["Veenat", "Imatib", "Gleevec"],
   },
-  {
-    id: "m8",
-    generic: "Ondansetron 4mg",
-    brands: ["Emeset", "Vomikind", "Ondem", "Zofran"],
-    category: "Nausea"
-  },
-  {
-    id: "m9",
-    generic: "Atorvastatin 10mg",
-    brands: ["Atorva", "Lipitor", "Storvas", "Tonact"],
-    category: "Cholesterol"
-  },
-  {
-    id: "m10",
-    generic: "Losartan 50mg",
-    brands: ["Losar", "Repace", "Cozaar", "Tozaar"],
-    category: "Blood Pressure"
-  },
-  {
-    id: "m11",
-    generic: "Imatinib 400mg",
-    brands: ["Glivec", "Veenat", "Imatib"],
-    category: "Oncology (Specialist)"
-  },
-  {
-    id: "m12",
-    generic: "Insulin Glargine 100 IU/mL",
-    brands: ["Lantus", "Basalog", "Toujeo"],
-    category: "Diabetes (Cold Chain)"
-  }
 ];
 
-// 15 seeded independent & hospital pharmacies around Bir Hospital, Kathmandu
-const pharmacies = [
-  { id: "p1", name: "Bir Hospital Pharmacy", area: "Mahaboudha", lat: 27.7052, lng: 85.3137, phone: "01-4221119" },
-  { id: "p2", name: "New Road Care Pharmacy", area: "New Road", lat: 27.7031, lng: 85.3112, phone: "01-4240112" },
-  { id: "p3", name: "Kantipath Medico", area: "Kantipath", lat: 27.7089, lng: 85.3145, phone: "01-4223344" },
-  { id: "p4", name: "Putalisadak Health Mart", area: "Putalisadak", lat: 27.7024, lng: 85.3210, phone: "01-4432109" },
-  { id: "p5", name: "Bagbazar Pharma", area: "Bagbazar", lat: 27.7066, lng: 85.3189, phone: "01-4245566" },
-  { id: "p6", name: "Sundhara City Pharmacy", area: "Sundhara", lat: 27.7003, lng: 85.3115, phone: "01-4251122" },
-  { id: "p7", name: "Jamal Drug House", area: "Jamal", lat: 27.7095, lng: 85.3156, phone: "01-4229988" },
-  { id: "p8", name: "Ason Heritage Pharmacy", area: "Ason", lat: 27.7073, lng: 85.3111, phone: "01-4254433" },
-  { id: "p9", name: "Dillibazar LifeCare", area: "Dillibazar", lat: 27.7058, lng: 85.3264, phone: "01-4412233" },
-  { id: "p10", name: "Thamel Medical Hall", area: "Thamel", lat: 27.7154, lng: 85.3123, phone: "01-4419900" },
-  { id: "p11", name: "Tripureshwor Pharma", area: "Tripureshwor", lat: 27.6948, lng: 85.3142, phone: "01-4267788" },
-  { id: "p12", name: "Thapathali Meds", area: "Thapathali", lat: 27.6929, lng: 85.3198, phone: "01-4258899" },
-  { id: "p13", name: "Lazimpat Pharmacy", area: "Lazimpat", lat: 27.7215, lng: 85.3192, phone: "01-4426655" },
-  { id: "p14", name: "Kalimati Med Point", area: "Kalimati", lat: 27.6991, lng: 85.2974, phone: "01-4273322" },
-  { id: "p15", name: "Baneswor Care Drugs", area: "New Baneshwor", lat: 27.6889, lng: 85.3356, phone: "01-4481122" }
+export const pharmacies = [
+  {
+    id: "ph-1",
+    name: "Bir Hospital Pharmacy",
+    area: "Mahaboudha",
+    phone: "01-4221119",
+    whatsapp: "9779800001001",
+    distanceKm: 0.0,
+    lat: 27.7052,
+    lng: 85.3137,
+    isOpen: true,
+    verified: true,
+    licenseNo: "DDA-KTM-1042",
+    nidOrCitizenship: "CIT-27-01-74-01928",
+    ownerName: "Dr. Ramesh Shrestha",
+    email: "bir@medfinder.np",
+    password: "123",
+  },
+  {
+    id: "ph-2",
+    name: "New Road Care Pharmacy",
+    area: "New Road",
+    phone: "01-4240112",
+    whatsapp: "9779800001002",
+    distanceKm: 0.34,
+    lat: 27.7031,
+    lng: 85.3112,
+    isOpen: true,
+    verified: true,
+    licenseNo: "DDA-KTM-2088",
+    nidOrCitizenship: "NID-4410-2938-11",
+    ownerName: "Sita Maharjan",
+    email: "newroad@medfinder.np",
+    password: "123",
+  },
+  {
+    id: "ph-3",
+    name: "Ason Heritage Pharmacy",
+    area: "Ason",
+    phone: "01-4254433",
+    whatsapp: "9779800001003",
+    distanceKm: 0.35,
+    lat: 27.7073,
+    lng: 85.3125,
+    isOpen: true,
+    verified: false,
+    licenseNo: "DDA-KTM-3391",
+    nidOrCitizenship: "CIT-27-02-76-08211",
+    ownerName: "Hari Prasad Joshi",
+    email: "ason@medfinder.np",
+    password: "123",
+  },
+  {
+    id: "ph-4",
+    name: "Kantipath Medico",
+    area: "Kantipath",
+    phone: "01-4228876",
+    whatsapp: "9779800001004",
+    distanceKm: 0.42,
+    lat: 27.7098,
+    lng: 85.3149,
+    isOpen: false,
+    verified: true,
+    licenseNo: "DDA-KTM-1129",
+    nidOrCitizenship: "NID-8821-0041-29",
+    ownerName: "Anil Kumar Gupta",
+    email: "kantipath@medfinder.np",
+    password: "123",
+  },
+  {
+    id: "ph-5",
+    name: "Thamel Health Plus",
+    area: "Thamel",
+    phone: "01-4412390",
+    whatsapp: "9779800001005",
+    distanceKm: 1.1,
+    lat: 27.7154,
+    lng: 85.3123,
+    isOpen: true,
+    verified: true,
+    licenseNo: "DDA-KTM-4510",
+    nidOrCitizenship: "CIT-27-01-75-09312",
+    ownerName: "Sunita Gurung",
+    email: "thamel@medfinder.np",
+    password: "123",
+  },
+  {
+    id: "ph-6",
+    name: "Putalisadak Life Pharma",
+    area: "Putalisadak",
+    phone: "01-4239911",
+    whatsapp: "9779800001006",
+    distanceKm: 1.45,
+    lat: 27.7024,
+    lng: 85.3228,
+    isOpen: true,
+    verified: false,
+    licenseNo: "DDA-KTM-5012",
+    nidOrCitizenship: "NID-6612-8812-04",
+    ownerName: "Bikash Adhikari",
+    email: "putalisadak@medfinder.np",
+    password: "123",
+  },
 ];
 
-module.exports = { medicines, pharmacies };
+export const users = [
+  {
+    id: "usr-1",
+    name: "Aarav Sharma",
+    phone: "9841000001",
+    role: "user",
+    nidOrCitizenship: "CIT-27-01-78-11223",
+  },
+  {
+    id: "usr-2",
+    name: "Priya KC",
+    phone: "9841000002",
+    role: "user",
+    nidOrCitizenship: "NID-1122-3344-55",
+  },
+];
+
+export const requests = [
+  {
+    id: "req-101",
+    medicineName: "Amoxicillin 500mg",
+    patientName: "Aarav Sharma",
+    patientPhone: "9841000001",
+    createdAt: new Date(Date.now() - 10 * 60000).toISOString(),
+    responses: {
+      "ph-1": { status: "yes", price: 185, updatedAt: new Date(Date.now() - 6 * 60000).toISOString() },
+      "ph-2": { status: "no", price: null, updatedAt: new Date(Date.now() - 4 * 60000).toISOString() },
+      "ph-3": { status: "yes", price: 190, updatedAt: new Date(Date.now() - 2 * 60000).toISOString() },
+    },
+  },
+];
+
+export const otpStore = {};
